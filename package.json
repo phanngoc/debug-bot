@@ -1,0 +1,329 @@
+{
+  "name": "debug-history",
+  "displayName": "Debug History",
+  "description": "VS Code extension for creating debug history with Claude orchestration and MCP servers",
+  "version": "0.1.0",
+  "publisher": "debug-history",
+  "engines": {
+    "vscode": "^1.74.0"
+  },
+  "categories": ["Other"],
+  "activationEvents": [
+    "onCommand:debugHistory.createIssue",
+    "onCommand:debugHistory.runReproduce",
+    "onView:debugIssues"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "debugHistory.createIssue",
+        "title": "Create Debug Issue",
+        "category": "Debug History"
+      },
+      {
+        "command": "debugHistory.runReproduce",
+        "title": "Run Reproduce",
+        "category": "Debug History"
+      },
+      {
+        "command": "debugHistory.openIssuePanel",
+        "title": "Open Issue Panel",
+        "category": "Debug History"
+      },
+      {
+        "command": "debugHistory.refreshIssues",
+        "title": "Refresh Issues",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "debugHistory.executePlan",
+        "title": "Execute Approved Plan",
+        "category": "Debug History"
+      },
+      {
+        "command": "debugHistory.refreshIssue",
+        "title": "Refresh Issue Panel",
+        "category": "Debug History"
+      },
+      {
+        "command": "debugHistory.generateFixHints",
+        "title": "Generate Fix Hints",
+        "category": "Debug History",
+        "icon": "$(lightbulb)"
+      },
+      {
+        "command": "debugHistory.filterIssues",
+        "title": "Filter Issues",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "debugHistory.clearFilters",
+        "title": "Clear Filters",
+        "icon": "$(clear-all)"
+      }
+    ],
+    "views": {
+      "explorer": [
+        {
+          "id": "debugIssues",
+          "name": "Debug Issues",
+          "when": "workspaceHasFolder"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "debugIssues",
+        "contents": "No debug issues found.\n[Create Issue](command:debugHistory.createIssue)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "debugHistory.refreshIssues",
+          "when": "view == debugIssues",
+          "group": "navigation@1"
+        },
+        {
+          "command": "debugHistory.filterIssues",
+          "when": "view == debugIssues",
+          "group": "navigation@2"
+        },
+        {
+          "command": "debugHistory.clearFilters",
+          "when": "view == debugIssues",
+          "group": "navigation@3"
+        },
+        {
+          "command": "debugHistory.generateFixHints",
+          "when": "view == debugIssues",
+          "group": "navigation@4"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "debugHistory.openIssuePanel",
+          "when": "view == debugIssues && viewItem == issue"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "debugHistory.createIssue",
+          "group": "debugHistory"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Debug History",
+      "properties": {
+        "debugHistory.mcpEndpoints": {
+          "type": "object",
+          "default": {
+            "mysql": "mysql://localhost:3306/debug_history",
+            "playwright": "http://localhost:3001"
+          },
+          "description": "MCP server endpoints configuration"
+        },
+        "debugHistory.baseUrl": {
+          "type": "string",
+          "default": "http://localhost:3000",
+          "description": "Base URL for the debug history application"
+        },
+        "debugHistory.claudeApiKey": {
+          "type": "string",
+          "default": "",
+          "description": "Claude API key for orchestration"
+        },
+        "debugHistory.fixHints.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable automatic fix hints generation for failed tests"
+        },
+        "debugHistory.fixHints.autoGenerate": {
+          "type": "boolean",
+          "default": false,
+          "description": "Automatically generate fix hints when tests fail"
+        },
+        "debugHistory.filters.showFailedTestsOnly": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show only issues with failed tests by default"
+        },
+        "debugHistory.filters.showRecentOnly": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show only recent issues (last 7 days) by default"
+        },
+        "debugHistory.retry.maxAttempts": {
+          "type": "number",
+          "default": 3,
+          "minimum": 1,
+          "maximum": 10,
+          "description": "Maximum number of retry attempts for failed operations"
+        },
+        "debugHistory.retry.initialDelayMs": {
+          "type": "number",
+          "default": 1000,
+          "minimum": 0,
+          "maximum": 60000,
+          "description": "Initial delay in milliseconds before first retry"
+        },
+        "debugHistory.retry.maxDelayMs": {
+          "type": "number",
+          "default": 30000,
+          "minimum": 1000,
+          "maximum": 300000,
+          "description": "Maximum delay in milliseconds between retries"
+        },
+        "debugHistory.retry.backoffMultiplier": {
+          "type": "number",
+          "default": 2,
+          "minimum": 1,
+          "maximum": 10,
+          "description": "Exponential backoff multiplier for retry delays"
+        },
+        "debugHistory.retry.timeoutMs": {
+          "type": "number",
+          "default": 60000,
+          "minimum": 1000,
+          "maximum": 300000,
+          "description": "Operation timeout in milliseconds"
+        },
+        "debugHistory.retry.retryableErrors": {
+          "type": "array",
+          "default": [
+            "timeout",
+            "network",
+            "connection",
+            "ECONNREFUSED",
+            "ENOTFOUND",
+            "playwright",
+            "element not found",
+            "page crash"
+          ],
+          "description": "List of error patterns that should trigger a retry"
+        },
+        "debugHistory.retry.flakyTestThreshold": {
+          "type": "number",
+          "default": 0.3,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Failure rate threshold for detecting flaky tests (0.0 to 1.0)"
+        },
+        "debugHistory.secretMasking.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable automatic secret masking in logs and outputs"
+        },
+        "debugHistory.secretMasking.patterns": {
+          "type": "array",
+          "default": [],
+          "description": "Custom secret masking patterns with name, regex, and replacement"
+        },
+        "debugHistory.secretMasking.customPatterns": {
+          "type": "array",
+          "default": [],
+          "description": "Additional regex patterns for secret detection"
+        },
+        "debugHistory.secretMasking.preserveLength": {
+          "type": "boolean",
+          "default": false,
+          "description": "Preserve the original length when masking secrets"
+        },
+        "debugHistory.secretMasking.maskingChar": {
+          "type": "string",
+          "default": "*",
+          "description": "Character to use for masking secrets"
+        },
+        "debugHistory.telemetry.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable anonymous telemetry collection"
+        },
+        "debugHistory.telemetry.endpoint": {
+          "type": "string",
+          "default": "",
+          "description": "Telemetry endpoint URL (optional)"
+        },
+        "debugHistory.telemetry.batchSize": {
+          "type": "number",
+          "default": 10,
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Number of events to batch before sending"
+        },
+        "debugHistory.telemetry.flushIntervalMs": {
+          "type": "number",
+          "default": 30000,
+          "minimum": 1000,
+          "maximum": 300000,
+          "description": "Interval in milliseconds to flush telemetry data"
+        },
+        "debugHistory.telemetry.maxRetries": {
+          "type": "number",
+          "default": 3,
+          "minimum": 0,
+          "maximum": 10,
+          "description": "Maximum retries for sending telemetry data"
+        },
+        "debugHistory.errorReporting.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable error reporting to external service"
+        },
+        "debugHistory.errorReporting.endpoint": {
+          "type": "string",
+          "default": "",
+          "description": "Error reporting endpoint URL (optional)"
+        },
+        "debugHistory.errorReporting.includeStackTrace": {
+          "type": "boolean",
+          "default": true,
+          "description": "Include stack traces in error reports"
+        },
+        "debugHistory.errorReporting.maxReportsPerSession": {
+          "type": "number",
+          "default": 50,
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "Maximum number of error reports per session"
+        },
+        "debugHistory.performance.enableMetrics": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable performance metrics collection"
+        },
+        "debugHistory.performance.sampleRate": {
+          "type": "number",
+          "default": 0.1,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Sampling rate for performance metrics (0.0 to 1.0)"
+        },
+        "debugHistory.performance.slowThresholdMs": {
+          "type": "number",
+          "default": 5000,
+          "minimum": 100,
+          "maximum": 60000,
+          "description": "Threshold in milliseconds for flagging slow operations"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.74.0",
+    "@types/node": "16.x",
+    "@types/sqlite3": "^3.1.8",
+    "typescript": "^4.9.4"
+  },
+  "dependencies": {
+    "sqlite3": "^5.1.6",
+    "@modelcontextprotocol/sdk": "^0.5.0"
+  }
+}
